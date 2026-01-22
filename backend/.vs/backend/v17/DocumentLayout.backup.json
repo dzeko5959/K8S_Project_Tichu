@@ -1,0 +1,54 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{13356C3A-3B0F-48E1-9779-4331D7457C74}|tichu_logic\\tichu_logic.pyproj|C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\tichu_logic\\tichu_logic.py||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{13356C3A-3B0F-48E1-9779-4331D7457C74}|tichu_logic\\tichu_logic.pyproj|solutionrelative:tichu_logic\\tichu_logic.py||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A68958DC-9398-4946-B0AD-32800255AE1F}|main\\main.pyproj|C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\main\\main.py||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A68958DC-9398-4946-B0AD-32800255AE1F}|main\\main.pyproj|solutionrelative:main\\main.py||{8B382828-6202-11D1-8870-0000F87579D2}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 1,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "main.py",
+              "DocumentMoniker": "C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\main\\main.py",
+              "RelativeDocumentMoniker": "main\\main.py",
+              "ToolTip": "C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\main\\main.py",
+              "RelativeToolTip": "main\\main.py",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAADYBAAAkAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.002457|",
+              "WhenOpened": "2025-10-28T03:01:10.676Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "tichu_logic.py",
+              "DocumentMoniker": "C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\tichu_logic\\tichu_logic.py",
+              "RelativeDocumentMoniker": "tichu_logic\\tichu_logic.py",
+              "ToolTip": "C:\\Users\\cavin\\Desktop\\[\uC878\uC5C5\uC791\uD488] \uD2F0\uCE04\\tichu-k8S\\backend\\tichu_logic\\tichu_logic.py",
+              "RelativeToolTip": "tichu_logic\\tichu_logic.py",
+              "ViewState": "AgIAADkAAAAAAAAAAAAAAFUAAAA2AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.002457|",
+              "WhenOpened": "2025-10-28T03:00:20.744Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>티츄 K8s (dzeko5959)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        /* --- 기본 설정 --- */
+        body, html { margin: 0; padding: 0; font-family: sans-serif; background: #333; color: white; height: 100vh; width: 100vw; overflow: hidden; }
+        * { box-sizing: border-box; }
+
+        /* --- 화면 --- */
+        .screen { display: none; width: 100%; height: 100%; }
+        #login-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        #game-screen { display: none; } /* JS가 flex로 변경 */
+
+        /* --- (Req 16) 게임 테이블 레이아웃 --- */
+        .game-table {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #004d00; /* 어두운 초록색 */
+            border: 10px solid #5d4037; /* 나무 프레임 */
+            /* (신규) 모바일 세로 모드에서 레이아웃 깨짐 방지 */
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* (Req 18) 중앙 족보 */
+        .center-pile {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            min-width: 100px; /* 모바일 위해 크기 축소 */
+            min-height: 80px; /* 모바일 위해 크기 축소 */
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap; 
+        }
+
+        /* --- (Req 16) 플레이어 존 --- */
+        .player-zone {
+            position: absolute;
+            padding: 5px; /* 모바일 위해 패딩 축소 */
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            text-align: center;
+            min-width: 120px; /* 모바일 위해 크기 축소 */
+            font-size: 0.8em; /* 모바일 위해 폰트 축소 */
+        }
+        .player-zone.active-turn { /* (Req 10) 현재 턴 */
+            box-shadow: 0 0 15px 3px #ffeb3b; /* 강조 축소 */
+        }
+        .player-info .card-count { font-size: 1.1em; font-weight: bold; }
+        .player-info .tichu-status { font-size: 0.9em; color: #ffc107; }
+
+        /* (Req 16) 12시 (팀원) */
+        #player-top { top: 10px; left: 50%; transform: translateX(-50%); }
+        /* (Req 16) 9시 (왼쪽 상대) */
+        #player-left { left: 10px; top: 50%; transform: translateY(-50%); }
+        /* (Req 16) 3시 (오른쪽 상대) */
+        #player-right { right: 10px; top: 50%; transform: translateY(-50%); }
+
+        /* (Req 16) 6시 (자신) */
+        #player-self {
+            bottom: 10px; left: 50%; transform: translateX(-50%);
+            width: 95%; /* 모바일 위해 너비 조정 */
+            background: rgba(0, 0, 0, 0.5);
+            display: flex; flex-direction: column;
+            max-height: 40vh; /* (신규) 하단 영역 높이 제한 */
+        }
+
+        /* (Req 20) 내 손 패 (정렬) */
+        .my-hand-container {
+            display: flex;
+            flex-wrap: wrap; /* 카드가 많으면 줄바꿈 */
+            justify-content: center;
+            overflow-y: auto; /* (신규) 카드가 많으면 스크롤 */
+            min-height: 80px; /* 모바일 위해 높이 축소 */
+            padding: 5px 0;
+            flex-grow: 1; /* 남는 공간 차지 */
+        }
+
+        /* (Req 10) 내 버튼 */
+        .my-buttons { display: flex; justify-content: center; gap: 5px; padding: 5px; }
+        .my-buttons button {
+            padding: 8px 10px; /* 모바일 위해 버튼 크기 축소 */
+            font-size: 0.9em; /* 모바일 위해 폰트 축소 */
+            border-radius: 5px; border: none; cursor: pointer;
+        }
+        .my-buttons button:disabled { background: #555; cursor: not-allowed; }
+
+        #playBtn { background: #4CAF50; color: white; }
+        #passBtn { background: #f44336; color: white; }
+        #exchangeBtn { background: #FFC107; color: black; }
+        #smallTichuBtn { background: #FF9800; color: white; }
+
+        /* --- 카드 이미지 --- */
+        .card-image {
+            width: 60px; /* (수정) 모바일/데스크톱 공통 크기 살짝 줄임 */
+            height: auto;
+            margin: 2px; /* (수정) 겹치지 않고 작은 간격 */
+            border: 2px solid #333;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+
+            touch-action: manipulation; /* 더블탭 확대 방지 */
+            -webkit-user-select: none;  /* 롱탭 시 텍스트 선택 방지 */
+        }
+        .card-image:hover { transform: scale(1.1) translateY(-10px); z-index: 10; }
+        /* (Req 11) 선택된 카드 */
+        .card-image.selected {
+            transform: scale(1.05) translateY(-15px); /* (수정) 덜 올라오게 */
+            border-color: #007bff;
+            box-shadow: 0 0 15px #007bff;
+        }
+        .center-pile .card-image {
+            margin: 2px;
+            width: 50px; /* (수정) 중앙 패 크기 줄임 */
+        }
+
+        /* --- (Req 17) 게임 정보 (타이머) --- */
+        .game-info {
+            position: absolute;
+            top: 15px; left: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 8px; /* 모바일 위해 패딩 축소 */
+            border-radius: 5px;
+            font-size: 0.8em; /* 모바일 위해 폰트 축소 */
+        }
+        #turn-timer { font-size: 1.3em; color: #ffeb3b; font-weight: bold; }
+        #team-scores { font-size: 1.1em; }
+
+        /* --- 로그 --- */
+        #log-container {
+            position: absolute;
+            /* (수정) 모바일 화면에 맞게 위치 조정 */
+            bottom: 42vh; 
+            left: 10px;
+            width: 200px; /* 모바일 위해 너비 축소 */
+            height: 100px; /* 모바일 위해 높이 축소 */
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 5px;
+            overflow-y: scroll;
+            padding: 5px;
+            font-size: 0.7em; /* 모바일 위해 폰트 축소 */
+        }
+        #log pre { margin: 0; padding: 0; white-space: pre-wrap; }
+
+        /* --- (Req 9, 15) 애니메이션 오버레이 --- */
+        .overlay {
+            display: none; /* 평소엔 숨김 */
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 1000;
+            /* (수정) 상단 정렬 및 스크롤 허용 */
+            justify-content: flex-start;
+            align-items: center;
+            flex-direction: column;
+            overflow-y: auto; /* (중요!) 세로 스크롤 허용 */
+            
+            color: white;
+            text-align: center;
+            /* (신규) 상하단 여백 */
+            padding-top: 5vh;
+            padding-bottom: 5vh;
+        }
+        #revealOverlay h3 { font-size: 1.5em; }
+        #receivedCardsContainer { display: flex; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+        #receivedAnimationContainer img, #animationImage {
+            max-width: 80%;
+            max-height: 40vh;
+            border-radius: 10px;
+        }
+
+        /* --- (신규) 카드 교환 (Req 7) UI --- */
+        #exchangeOverlay { z-index: 1001; }
+        #exchange-pen {
+            display: flex; gap: 5px; padding: 10px; /* 모바일 위해 축소 */
+            border: 2px dashed #555; border-radius: 10px;
+            margin-bottom: 15px; /* 모바일 위해 축소 */
+        }
+        #exchange-pen .card-image { margin: 0; width: 60px; } /* 모바일 위해 크기 고정 */
+        #exchange-pen .card-image:hover { transform: scale(1.1); }
+        #exchange-pen .card-image.assigned { opacity: 0.3; cursor: not-allowed; }
+
+        .exchange-slot {
+            width: 220px; /* 모바일 위해 축소 */
+            padding: 15px; /* 모바일 위해 축소 */
+            margin: 8px; /* 모바일 위해 축소 */
+            border: 2px solid #ccc;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .exchange-slot.active-slot {
+            border-color: #007bff;
+            box-shadow: 0 0 15px #007bff;
+        }
+        .exchange-slot .card-image { margin: 0; cursor: default; width: 60px; } /* 모바일 위해 크기 고정 */
+        .exchange-slot .card-image:hover { transform: none; }
+
+        #confirmExchangeBtn {
+            margin-top: 20px;
+            padding: 12px 20px;
+            font-size: 1.1em;
+            background: #4CAF50; color: white;
+            border-radius: 5px; border: none; cursor: pointer;
+            /* (신규) 스크롤 시 버튼이 잘 보이도록 하단 여백 추가 */
+            margin-bottom: 40px; 
+        }
+        
+        /* (신규) 모바일 화면용 미디어 쿼리 */
+        @media (max-width: 600px) {
+            .player-zone {
+                min-width: 100px; /* 플레이어 존 최소 너비 축소 */
+                font-size: 0.7em; /* 폰트 더 줄임 */
+            }
+            #player-self {
+                 width: 98%; /* 하단 영역 거의 꽉 채우기 */
+            }
+            #log-container {
+                width: 150px; /* 로그창 너비 축소 */
+                bottom: 43vh; /* 하단 영역 위로 조정 */
+            }
+            .card-image {
+                width: 45px; /* 카드 크기 대폭 축소 */
+                margin: 1px; /* 간격 최소화 */
+            }
+            .card-image.selected {
+                transform: scale(1.05) translateY(-10px); /* 덜 올라오게 */
+            }
+            .center-pile .card-image {
+                width: 40px; /* 중앙 카드 더 축소 */
+            }
+            .my-buttons button {
+                padding: 6px 8px;
+                font-size: 0.8em;
+            }
+            /* 교환창 모바일 대응 */
+            #exchangeOverlay h3 { font-size: 1.2em; }
+            #exchangeOverlay p { font-size: 0.9em; padding: 0 10px; }
+            .exchange-slot { width: 180px; padding: 10px; margin: 5px; font-size: 0.9em;}
+            #exchange-pen .card-image, .exchange-slot .card-image { width: 50px; }
+            #confirmExchangeBtn { margin-bottom: 50px; }
+        }
+        
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="screen" style="display: flex;">
+        <h1>티츄 K8s</h1>
+        <label>게임 ID: <input type="text" id="gameId" value="game1"></label>
+        <label>이름: <input type="text" id="playerName" value="dzeko5959"></label>
+        <button id="connectBtn">접속</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="game-table">
+
+            <div class="game-info">
+                <div id="turn-timer">TIME: 30</div>
+                <div id="team-scores">
+                    <div>Team A (우리팀): 0</div>
+                    <div>Team B (상대팀): 0</div>
+                </div>
+            </div>
+
+            <div id="player-top" class="player-zone">
+                <div class="player-info" id="info-teammate">
+                    <div>(팀원 대기중)</div>
+                    <div class="card-count"></div>
+                    <div class="tichu-status"></div>
+                </div>
+            </div>
+            <div id="player-left" class="player-zone">
+                <div class="player-info" id="info-opp_left">
+                    <div>(상대 대기중)</div>
+                    <div class="card-count"></div>
+                    <div class="tichu-status"></div>
+                </div>
+            </div>
+            <div id="player-right" class="player-zone">
+                <div class="player-info" id="info-opp_right">
+                    <div>(상대 대기중)</div>
+                    <div class="card-count"></div>
+                    <div class="tichu-status"></div>
+                </div>
+            </div>
+
+            <div class="center-pile" id="center-pile">
+            </div>
+
+            <div id="player-self" class="player-zone">
+                <div class="player-info" id="info-self">
+                    <div id="self-name">(나)</div>
+                    <div class="card-count"></div>
+                    <div class="tichu-status"></div>
+                </div>
+                <div class="my-hand-container" id="myHand">
+                </div>
+                <div class="my-buttons" id="my-buttons">
+                    <button id="readyBtn" style="display: none;">준비 (Req 1)</button>
+                    <button id="grandTichuBtn" style="display: none;">라지 티츄 (Req 3)</button>
+                    <button id="grandPassBtn" style="display: none;">패스 (Req 3)</button>
+                    <button id="exchangeBtn" style="display: none;">카드 3장 교환 (Req 7)</button>
+                    <button id="smallTichuBtn" style="display: none;">스몰 티츄 (Req 6, 10)</button>
+                    <button id="playBtn" style="display: none;">카드 내기 (Req 10)</button>
+                    <button id="passBtn" style="display: none;">패스 (Req 10)</button>
+                </div>
+            </div>
+
+            <div id="log-container">
+                <pre id="log"></pre>
+            </div>
+        </div>
+    </div>
+
+    <div id="revealOverlay" class="overlay">
+      <h3>받은 카드:</h3>
+      <div id="receivedCardsContainer"></div>
+      <div id="receivedAnimationContainer"></div>
+    </div>
+
+    <div id="animationOverlay" class="overlay">
+      <img id="animationImage" src="" alt="Animation" />
+    </div>
+
+    <div id="scoreOverlay" class="overlay">
+        <h2 id="scoreTitle">라운드 종료</h2>
+        <div id="scoreResult"></div>
+        <h3 id="victoryMessage" style="display: none;"></h3>
+    </div>
+
+    <div id="exchangeOverlay" class="overlay">
+        <h3>교환할 카드 3장을 지정하세요</h3>
+        <p>먼저 할당할 카드를 선택한 후, 보낼 사람의 슬롯을 클릭하세요.</p>
+
+        <div id="exchange-pen">
+            </div>
+
+        <div>
+            <div class="exchange-slot" id="exchange-slot-teammate" data-target="teammate">
+                <strong>팀원에게</strong> (비어있음)
+            </div>
+            <div class="exchange-slot" id="exchange-slot-opp_right" data-target="opp_right">
+                <strong>오른쪽 상대에게</strong> (비어있음)
+            </div>
+            <div class="exchange-slot" id="exchange-slot-opp_left" data-target="opp_left">
+                <strong>왼쪽 상대에게</strong> (비어있음)
+            </div>
+        </div>
+
+        <button id="confirmExchangeBtn" disabled>교환 확정</button>
+    </div>
+
+
+    <script>
+        // --- DOM 요소 ---
+        const loginScreen = document.getElementById('login-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const connectBtn = document.getElementById('connectBtn');
+        const gameIdInput = document.getElementById('gameId');
+        const playerNameInput = document.getElementById('playerName');
+        const log = document.getElementById('log');
+        const myHandDiv = document.getElementById('myHand');
+        const centerPileDiv = document.getElementById('center-pile');
+
+        const playerZones = {
+            self: document.getElementById('player-self'),
+            teammate: document.getElementById('player-top'),
+            opp_left: document.getElementById('player-left'),
+            opp_right: document.getElementById('player-right')
+        };
+        const playerInfos = {
+            self: document.getElementById('info-self'),
+            teammate: document.getElementById('info-teammate'),
+            opp_left: document.getElementById('info-opp_left'),
+            opp_right: document.getElementById('info-opp_right')
+        };
+
+        const buttons = {
+            readyBtn: document.getElementById('readyBtn'),
+            grandTichuBtn: document.getElementById('grandTichuBtn'),
+            grandPassBtn: document.getElementById('grandPassBtn'),
+            exchangeBtn: document.getElementById('exchangeBtn'),
+            smallTichuBtn: document.getElementById('smallTichuBtn'),
+            playBtn: document.getElementById('playBtn'),
+            passBtn: document.getElementById('passBtn')
+        };
+
+        const timerDisplay = document.getElementById('turn-timer');
+        const scoreDisplay = document.getElementById('team-scores');
+
+        const revealOverlay = document.getElementById('revealOverlay');
+        const rcvCardsContainer = document.getElementById('receivedCardsContainer');
+        const rcvAnimContainer = document.getElementById('receivedAnimationContainer');
+        const animOverlay = document.getElementById('animationOverlay');
+        const animImage = document.getElementById('animationImage');
+        const scoreOverlay = document.getElementById('scoreOverlay');
+
+        // (신규) 카드 교환 UI 요소
+        const exchangeOverlay = document.getElementById('exchangeOverlay');
+        const exchangePen = document.getElementById('exchange-pen');
+        const exchangeSlots = {
+            teammate: document.getElementById('exchange-slot-teammate'),
+            opp_right: document.getElementById('exchange-slot-opp_right'),
+            opp_left: document.getElementById('exchange-slot-opp_left')
+        };
+        const confirmExchangeBtn = document.getElementById('confirmExchangeBtn');
+
+        // --- 전역 변수 ---
+        let ws;
+        let myName = '';
+        let selectedCards = [];
+        let turnTimerInterval;
+        let currentGameState = {};
+
+        // (신규) 카드 교환용 변수
+        let exchangeAssignment = { teammate: null, opp_right: null, opp_left: null };
+        let exchangeCardToAssign = null;
+
+
+        // --- 유틸리티 함수 ---
+        function showLog(message) {
+            log.textContent = message + '\n' + log.textContent;
+        }
+
+        function getCardImageUrl(cardName) {
+            return `images/${cardName}.png`;
+        }
+
+        function playAnimation(gifName, durationMs) {
+            animImage.src = `images/${gifName}`;
+            animOverlay.style.display = 'flex';
+            setTimeout(() => {
+                animOverlay.style.display = 'none';
+            }, durationMs);
+        }
+
+        function startTimer(duration) {
+            clearInterval(turnTimerInterval);
+            let timeLeft = duration;
+            timerDisplay.textContent = `TIME: ${timeLeft}`;
+            turnTimerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = `TIME: ${timeLeft}`;
+                if (timeLeft <= 0) {
+                    clearInterval(turnTimerInterval);
+                }
+            }, 1000);
+        }
+
+        function hideAllButtons() {
+            Object.values(buttons).forEach(btn => btn.style.display = 'none');
+        }
+
+        // --- (신규) 렌더링 함수 (카드 생성) ---
+        function createCardImage(cardName, clickHandler) {
+             const img = document.createElement('img');
+            img.src = getCardImageUrl(cardName);
+            img.className = 'card-image';
+            img.dataset.card = cardName;
+            if (clickHandler) {
+                img.onclick = clickHandler;
+            }
+            return img;
+        }
+
+        // --- (수정) 렌더링 함수 (onCardClick 사용) ---
+        function renderCard(cardName) {
+            return createCardImage(cardName, onCardClick);
+        }
+
+        function renderMyHand(hand) {
+            myHandDiv.innerHTML = '';
+            hand.forEach(cardName => {
+                const card = renderCard(cardName);
+                if (selectedCards.includes(cardName)) {
+                    card.classList.add('selected');
+                }
+                myHandDiv.appendChild(card);
+            });
+        }
+
+        function renderPile(pile) {
+            centerPileDiv.innerHTML = '';
+            pile.forEach(cardName => {
+                const card = createCardImage(cardName, null);
+                card.style.cursor = 'default';
+                card.style.pointerEvents = 'none';
+                centerPileDiv.appendChild(card);
+            });
+        }
+
+        function renderPlayerInfo(position, data) {
+            const infoDiv = playerInfos[position];
+            if (!data) {
+                infoDiv.innerHTML = `<div>(대기중)</div>`;
+                return;
+            }
+
+            let tichu = '';
+            if (data.has_called_grand) tichu = '<strong style="color: red;">라지 티츄!</strong>';
+            else if (data.has_called_small) tichu = '<strong style="color: orange;">스몰 티츄!</strong>';
+
+            infoDiv.innerHTML = `
+                <div>${data.name} ${position === 'self' ? '(나)' : (position === 'teammate' ? '(팀원)' : '(상대)')}</div>
+                <div class="card-count">남은 카드: ${data.card_count}장</div>
+                <div class="tichu-status">${tichu}</div>
+            `;
+        }
+
+        function renderAll(state) {
+            let myTeam = 0;
+            if (state.players.self) {
+                myTeam = state.players.self.team;
+            }
+            const oppTeam = (myTeam + 1) % 2;
+
+            scoreDisplay.innerHTML = `
+                <div>Team A (우리팀): ${state.team_scores[myTeam]}</div>
+                <div>Team B (상대팀): ${state.team_scores[oppTeam]}</div>
+            `;
+
+            renderPlayerInfo('self', state.players.self);
+            renderPlayerInfo('teammate', state.players.teammate);
+            renderPlayerInfo('opp_left', state.players.opp_left);
+            renderPlayerInfo('opp_right', state.players.opp_right);
+
+            if (state.players.self && state.players.self.hand) {
+                renderMyHand(state.players.self.hand);
+            }
+
+            renderPile(state.pile);
+
+            // 턴 하이라이트
+            Object.values(playerZones).forEach(zone => zone.classList.remove('active-turn'));
+            if (state.current_turn) {
+                if (state.players.self && state.current_turn === state.players.self.name) playerZones.self.classList.add('active-turn');
+                if (state.players.teammate && state.current_turn === state.players.teammate.name) playerZones.teammate.classList.add('active-turn');
+                if (state.players.opp_left && state.current_turn === state.players.opp_left.name) playerZones.opp_left.classList.add('active-turn');
+                if (state.players.opp_right && state.current_turn === state.players.opp_right.name) playerZones.opp_right.classList.add('active-turn');
+            }
+
+            // 상태에 따른 버튼 표시
+            hideAllButtons();
+            switch (state.game_phase) {
+                case "WAITING_FOR_READY":
+                    buttons.readyBtn.style.display = 'block';
+                    break;
+                case "GRAND_TICHU_CALL":
+                    buttons.grandTichuBtn.style.display = 'block';
+                    buttons.grandPassBtn.style.display = 'block';
+                    break;
+                case "EXCHANGE":
+                    buttons.exchangeBtn.style.display = 'block';
+                    buttons.exchangeBtn.textContent = `카드 3장 교환 (${selectedCards.length}/3)`;
+                    buttons.exchangeBtn.disabled = (selectedCards.length !== 3);
+                    break;
+                case "PLAYING":
+                    if (state.current_turn === myName) {
+                        buttons.playBtn.style.display = 'block';
+                        buttons.passBtn.style.display = 'block';
+                        buttons.playBtn.disabled = !validateSelectedCards(selectedCards, currentGameState.pile || []);
+                    }
+                    if (state.players.self && !state.players.self.has_played_first_card) {
+                        buttons.smallTichuBtn.style.display = 'block';
+                    }
+                    break;
+                case "DRAGON_PASS":
+                    break;
+            }
+        }
+
+        // --- (수정) 이벤트 핸들러 ---
+        function onCardClick(event) {
+            const clickedCard = event.target;
+            const cardValue = clickedCard.dataset.card;
+
+            if (clickedCard.classList.contains('selected')) {
+                clickedCard.classList.remove('selected');
+                selectedCards = selectedCards.filter(c => c !== cardValue);
+            } else {
+                clickedCard.classList.add('selected');
+                selectedCards.push(cardValue);
+            }
+
+            // 현재 상태에 따라 버튼 활성화/비활성화
+            if (currentGameState.game_phase === "EXCHANGE") {
+                buttons.exchangeBtn.textContent = `카드 3장 교환 (${selectedCards.length}/3)`;
+                buttons.exchangeBtn.disabled = (selectedCards.length !== 3);
+            }
+
+            if (currentGameState.game_phase === "PLAYING" && currentGameState.current_turn === myName) {
+                buttons.playBtn.disabled = !validateSelectedCards(selectedCards, currentGameState.pile || []);
+            }
+        }
+
+        // --- (TODO 1: 완료) 족보 검증 로직 ---
+        const CARD_VALUES = {
+            'MJ': 1, 'PX': 1.5, 'DG': 0, 'DR': 15,
+            '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
+            'J': 11, 'Q': 12, 'K': 13, 'A': 14
+        };
+
+        function getCardValue(card) {
+            if (CARD_VALUES[card] !== undefined) return CARD_VALUES[card];
+            const rank = card.startsWith('10') ? '10' : card.substring(0, 1);
+            return CARD_VALUES[rank] || 0;
+        }
+
+        function isStraight(cards, px_count = 0, check_suit = false) {
+            const num_cards = cards.length;
+            if (num_cards < 5) return [false, 0, null];
+            const vals = cards.filter(c => c !== 'PX').map(getCardValue).sort((a, b) => a - b);
+            const suits = cards.filter(c => !CARD_VALUES[c]).map(c => c.slice(-1));
+            let suit = null;
+            if (check_suit) {
+                if (px_count > 0 || new Set(suits).size !== 1) return [false, 0, null];
+                suit = suits[0];
+            }
+            let px_needed = 0;
+            if (vals.length === 0) {
+                if (px_count === 5) return [true, 6, null];
+                return [false, 0, null];
+            }
+            if (vals.includes(1) || vals.includes(15)) return [false, 0, null];
+            let expected_val = vals[0];
+            for (const val of vals) {
+                if (val === expected_val) expected_val++;
+                else if (val > expected_val) {
+                    px_needed += (val - expected_val);
+                    expected_val = val + 1;
+                } else if (val < expected_val) return [false, 0, null];
+            }
+            if (px_needed <= px_count) {
+                let highest_val = vals[vals.length - 1];
+                const px_remaining = px_count - px_needed;
+                highest_val += px_remaining;
+                if (highest_val > 14) return [false, 0, null];
+                return [true, highest_val, suit];
+            }
+            return [false, 0, null];
+        }
+
+        function isFullHouse(cards, px_count) {
+            if (cards.length !== 5) return 0;
+            const vals = cards.filter(c => c !== 'PX').map(getCardValue);
+            const counts = {};
+            vals.forEach(v => { counts[v] = (counts[v] || 0) + 1; });
+            const keys = Object.keys(counts).map(parseFloat);
+            if (px_count === 0) {
+                if (keys.length === 2 && (counts[keys[0]] === 3 || counts[keys[0]] === 2))
+                    return counts[keys[0]] === 3 ? keys[0] : keys[1];
+            }
+            if (px_count === 1) {
+                if (keys.length === 2 && counts[keys[0]] === 2 && counts[keys[1]] === 2)
+                    return Math.max(keys[0], keys[1]);
+                if (keys.length === 2 && (counts[keys[0]] === 3 || counts[keys[1]] === 3))
+                    return counts[keys[0]] === 3 ? keys[0] : keys[1];
+            }
+            if (px_count === 2) {
+                if (keys.length === 2 && counts[keys[0]] === 1 && counts[keys[1]] === 1)
+                    return Math.max(keys[0], keys[1]);
+            }
+            return 0;
+        }
+
+        function getCombination(cards) {
+            const num_cards = cards.length; if (num_cards === 0) return null;
+            const px_count = cards.filter(c => c === 'PX').length;
+            const non_px_cards = cards.filter(c => c !== 'PX');
+            const non_px_vals = non_px_cards.map(getCardValue);
+            const unique_non_px_vals = [...new Set(non_px_vals)];
+            if (px_count === 0) {
+                if (num_cards >= 5) {
+                    const [is_st, val, suit] = isStraight(cards, 0, true);
+                    if (is_st) return ['BOMB_STFLUSH', val, num_cards];
+                }
+                if (num_cards === 4) {
+                    if (unique_non_px_vals.length === 1 && unique_non_px_vals[0] > 1)
+                        return ['BOMB_4', unique_non_px_vals[0], 4];
+                }
+            }
+            if (num_cards === 5) { const val = isFullHouse(cards, px_count); if (val) return ['FULL_HOUSE', val, 5]; }
+            if (num_cards === 3) { if (unique_non_px_vals.length === 1 && (unique_non_px_vals.length + px_count === 3)) return ['TRIPLE', unique_non_px_vals[0], 3]; }
+            if (num_cards >= 5) { const [is_st, val, _] = isStraight(cards, px_count); if (is_st) return ['STRAIGHT', val, num_cards]; }
+            if (num_cards === 2) { if (unique_non_px_vals.length === 1 && (unique_non_px_vals.length + px_count === 2)) return ['PAIR', unique_non_px_vals[0], 2]; }
+            if (num_cards === 1) { const card = cards[0]; if (card === 'DG') return ['SINGLE', 0, 1]; if (card === 'PX') return ['SINGLE_PX', 0, 1]; return ['SINGLE', getCardValue(card), 1]; }
+            return null;
+        }
+
+        function validateSelectedCards(selected, pileCards) {
+            if (selected.length === 0) return false;
+            let played_combo = getCombination(selected); if (!played_combo) return false;
+            let [played_type, played_val, played_len] = played_combo;
+            if (selected.includes('DG') && selected.length > 1) return false;
+            if (selected.includes('DR') && selected.length > 1) return false;
+            const pile_combo = getCombination(pileCards);
+            if (!pile_combo) { if (played_type === 'SINGLE_PX') return false; return true; }
+            let [pile_type, pile_val, pile_len] = pile_combo;
+            const is_played_bomb = played_type.startsWith('BOMB');
+            const is_pile_bomb = pile_type.startsWith('BOMB');
+            if (is_played_bomb) { if (!is_pile_bomb) return true; if (played_type !== pile_type) return played_type === 'BOMB_STFLUSH'; if (played_len !== pile_len) return played_len > pile_len; return played_val > pile_val; }
+            if (is_pile_bomb && !is_played_bomb) return false;
+            if (played_type === 'SINGLE_PX') { if (pile_type.startsWith('SINGLE')) { if (pile_val >= 14) return false; played_val = pile_val + 0.5; played_type = 'SINGLE'; played_len = 1; } else { return false; } }
+            if (played_type !== pile_type) return false; if (played_len !== pile_len) return false;
+            return played_val > pile_val;
+        }
+
+        // --- (수정) 기본 접속 로직 ---
+        connectBtn.onclick = () => {
+            myName = playerNameInput.value;
+            const gameId = gameIdInput.value;
+            if (!myName || !gameId) { alert("이름과 게임 ID를 입력하세요."); return; }
+            const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${wsProtocol}//${window.location.host}/ws/${gameId}/${myName}`;
+            ws = new WebSocket(wsUrl);
+            ws.onopen = () => { showLog("서버 연결 성공."); loginScreen.style.display = 'none'; gameScreen.style.display = 'flex'; };
+            ws.onmessage = (event) => { const data = JSON.parse(event.data); switch (data.type) { case "info": showLog(`[INFO] ${data.message}`); break; case "error": showLog(`[ERROR] ${data.message}`); alert(`에러: ${data.message}`); break; case "game_state_update": currentGameState = data.state; renderAll(data.state); break; case "turn_timer_start": startTimer(data.duration); break; case "reveal_cards": showRevealOverlay(data.cards); break; case "play_animation": playAnimation(data.anim + '.gif', 2500); break; case "dragon_pass_request": showLog(`[DRAGON] 용 트릭 점수를 넘길 상대를 클릭하세요.`); alert("용(DR) 트릭을 이겼습니다! 점수를 넘길 상대방(왼쪽 또는 오른쪽)을 클릭하세요."); playerZones.opp_left.style.cursor = 'pointer'; playerZones.opp_right.style.cursor = 'pointer'; playerZones.opp_left.classList.add('active-turn'); playerZones.opp_right.classList.add('active-turn'); break; case "round_score": showScoreOverlay("라운드 종료", data.scores); break; case "game_over": showScoreOverlay("게임 종료!", data.scores, data.winner_team); break; } };
+            ws.onclose = () => { showLog('서버 연결 끊김'); loginScreen.style.display = 'flex'; gameScreen.style.display = 'none'; clearInterval(turnTimerInterval); };
+        };
+
+        function showRevealOverlay(cards) {
+            rcvCardsContainer.innerHTML = ''; rcvAnimContainer.innerHTML = ''; let hasDog = false, hasPhoenix = false, hasDragon = false;
+            cards.forEach(card => { rcvCardsContainer.appendChild(createCardImage(card, null)); if (card === 'DG') hasDog = true; if (card === 'PX') hasPhoenix = true; if (card === 'DR') hasDragon = true; });
+            if (hasDog) rcvAnimContainer.innerHTML += `<img src="images/dog-run.gif">`; if (hasPhoenix) rcvAnimContainer.innerHTML += `<img src="images/phoenix-fly.gif">`; if (hasDragon) rcvAnimContainer.innerHTML += `<img src="images/dragon-fly.gif">`;
+            revealOverlay.style.display = 'flex'; setTimeout(() => { revealOverlay.style.display = 'none'; }, 3000);
+        }
+
+        function showScoreOverlay(title, scores, winnerTeam) {
+            document.getElementById('scoreTitle').textContent = title; let myTeam = 0; if (currentGameState.players.self) { myTeam = currentGameState.players.self.team; } const oppTeam = (myTeam + 1) % 2;
+            document.getElementById('scoreResult').innerHTML = `<div>Team A (우리팀): ${scores[myTeam]}</div><div>Team B (상대팀): ${scores[oppTeam]}</div>`;
+            if (winnerTeam !== undefined && winnerTeam !== -1) { const winnerTag = (winnerTeam === myTeam) ? "우리팀 승리!" : "상대팀 승리"; document.getElementById('victoryMessage').textContent = `승리: ${winnerTag}`; document.getElementById('victoryMessage').style.display = 'block'; } else if (winnerTeam === -1) { document.getElementById('victoryMessage').textContent = `무승부!`; document.getElementById('victoryMessage').style.display = 'block'; }
+            scoreOverlay.style.display = 'flex'; if (winnerTeam === undefined) { setTimeout(() => { scoreOverlay.style.display = 'none'; }, 5000); }
+        }
+
+        // --- 버튼 클릭 이벤트 ---
+        buttons.readyBtn.onclick = () => ws.send(JSON.stringify({action: "ready"}));
+        buttons.grandTichuBtn.onclick = () => ws.send(JSON.stringify({action: "call_grand_tichu", call: true}));
+        buttons.grandPassBtn.onclick = () => ws.send(JSON.stringify({action: "call_grand_tichu", call: false}));
+        buttons.smallTichuBtn.onclick = () => ws.send(JSON.stringify({action: "call_small_tichu"}));
+
+        // --- (TODO 2: 완료) 카드 교환 로직 (Req 7) ---
+        buttons.exchangeBtn.onclick = () => {
+            if (selectedCards.length !== 3) return;
+            exchangeAssignment = { teammate: null, opp_right: null, opp_left: null }; exchangeCardToAssign = null; exchangePen.innerHTML = ''; confirmExchangeBtn.disabled = true;
+            
+            // --- (수정!) 슬롯에 실제 플레이어 이름 표시 ---
+            const players = currentGameState.players;
+            if (players.teammate) {
+                exchangeSlots.teammate.innerHTML = `<strong>팀원 (${players.teammate.name})에게</strong> (비어있음)`;
+            } else {
+                 exchangeSlots.teammate.innerHTML = `<strong>팀원에게</strong> (비어있음)`;
+            }
+            if (players.opp_right) {
+                exchangeSlots.opp_right.innerHTML = `<strong>오른쪽 상대 (${players.opp_right.name})에게</strong> (비어있음)`;
+            } else {
+                exchangeSlots.opp_right.innerHTML = `<strong>오른쪽 상대에게</strong> (비어있음)`;
+            }
+            if (players.opp_left) {
+                exchangeSlots.opp_left.innerHTML = `<strong>왼쪽 상대 (${players.opp_left.name})에게</strong> (비어있음)`;
+            } else {
+                exchangeSlots.opp_left.innerHTML = `<strong>왼쪽 상대에게</strong> (비어있음)`;
+            }
+            Object.values(exchangeSlots).forEach(slot => slot.classList.remove('active-slot'));
+            // --- 수정 끝 ---
+            
+            selectedCards.forEach(cardName => { const cardImg = createCardImage(cardName, onExchangeCardClick); exchangePen.appendChild(cardImg); });
+            exchangeOverlay.style.display = 'flex';
+        };
+
+        // (신규) 교환 모달의 '손' 카드 클릭
+        function onExchangeCardClick(event) {
+            const clickedCard = event.target; if (clickedCard.classList.contains('assigned')) return;
+            exchangePen.querySelectorAll('.card-image').forEach(img => img.classList.remove('selected'));
+            clickedCard.classList.add('selected'); exchangeCardToAssign = clickedCard.dataset.card;
+            Object.values(exchangeSlots).forEach(slot => { if (!exchangeAssignment[slot.dataset.target]) { slot.classList.add('active-slot'); } });
+        }
+
+        // (신규) 교환 모달의 '슬롯' 클릭
+        Object.values(exchangeSlots).forEach(slot => {
+            slot.onclick = () => {
+                if (!exchangeCardToAssign) return; const target = slot.dataset.target;
+                const currentCardInSlot = exchangeAssignment[target]; if (currentCardInSlot) { exchangePen.querySelector(`[data-card="${currentCardInSlot}"]`).classList.remove('assigned'); }
+                for (const [key, value] of Object.entries(exchangeAssignment)) { 
+                    if (value === exchangeCardToAssign) { 
+                        exchangeAssignment[key] = null; 
+                        // (수정!) 이름이 지워지지 않도록 수정
+                        const baseText = exchangeSlots[key].querySelector('strong').innerText;
+                        exchangeSlots[key].innerHTML = `<strong>${baseText}</strong> (비어있음)`;
+                    } 
+                }
+                exchangeAssignment[target] = exchangeCardToAssign; slot.innerHTML = ''; slot.appendChild(createCardImage(exchangeCardToAssign, null));
+                exchangePen.querySelector(`[data-card="${exchangeCardToAssign}"]`).classList.add('assigned'); exchangePen.querySelector(`[data-card="${exchangeCardToAssign}"]`).classList.remove('selected');
+                exchangeCardToAssign = null; Object.values(exchangeSlots).forEach(s => s.classList.remove('active-slot'));
+                if (exchangeAssignment.teammate && exchangeAssignment.opp_right && exchangeAssignment.opp_left) { confirmExchangeBtn.disabled = false; }
+            };
+        });
+
+        // (수정) 교환 '확정' 버튼
+        confirmExchangeBtn.onclick = () => {
+            const cardsToSend = [
+                exchangeAssignment.teammate,
+                exchangeAssignment.opp_right, // 서버 로직상 오른쪽 상대가 opponents[0]
+                exchangeAssignment.opp_left   // 서버 로직상 왼쪽 상대가 opponents[1]
+            ];
+            if (cardsToSend.includes(null)) { alert("아직 카드를 모두 할당하지 않았습니다."); return; }
+            ws.send(JSON.stringify({action: "exchange_cards", cards: cardsToSend}));
+            exchangeOverlay.style.display = 'none';
+            if (currentGameState.players.self && currentGameState.players.self.hand) {
+                const currentHand = currentGameState.players.self.hand;
+                currentGameState.players.self.hand = currentHand.filter(card => !cardsToSend.includes(card));
+                renderMyHand(currentGameState.players.self.hand);
+            }
+             selectedCards = [];
+        };
+
+        // --- 나머지 버튼 클릭 이벤트 ---
+        buttons.playBtn.onclick = () => { ws.send(JSON.stringify({action: "play_cards", cards: selectedCards})); selectedCards = []; };
+        buttons.passBtn.onclick = () => { ws.send(JSON.stringify({action: "pass_turn"})); selectedCards = []; };
+
+        // --- 용(DR) 점수 넘기기 클릭 ---
+        playerZones.opp_left.onclick = () => { if (currentGameState.game_phase !== "DRAGON_PASS" || currentGameState.dragon_pending_winner !== myName) return; const targetName = currentGameState.players.opp_left.name; ws.send(JSON.stringify({action: "pass_dragon_trick", target_name: targetName})); playerZones.opp_left.style.cursor = 'default'; playerZones.opp_right.style.cursor = 'default'; playerZones.opp_left.classList.remove('active-turn'); playerZones.opp_right.classList.remove('active-turn'); };
+        playerZones.opp_right.onclick = () => { if (currentGameState.game_phase !== "DRAGON_PASS" || currentGameState.dragon_pending_winner !== myName) return; const targetName = currentGameState.players.opp_right.name; ws.send(JSON.stringify({action: "pass_dragon_trick", target_name: targetName})); playerZones.opp_left.style.cursor = 'default'; playerZones.opp_right.style.cursor = 'default'; playerZones.opp_left.classList.remove('active-turn'); playerZones.opp_right.classList.remove('active-turn'); };
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36616.10
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{888888A0-9F3D-457C-B088-3A5042F75D52}") = "tichu_logic", "tichu_logic\tichu_logic.pyproj", "{13356C3A-3B0F-48E1-9779-4331D7457C74}"
+EndProject
+Project("{888888A0-9F3D-457C-B088-3A5042F75D52}") = "main", "main\main.pyproj", "{A68958DC-9398-4946-B0AD-32800255AE1F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{13356C3A-3B0F-48E1-9779-4331D7457C74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13356C3A-3B0F-48E1-9779-4331D7457C74}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A68958DC-9398-4946-B0AD-32800255AE1F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A68958DC-9398-4946-B0AD-32800255AE1F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {57F9928F-9C0F-4DE8-876F-13E7B73D31BE}
+	EndGlobalSection
+EndGlobal

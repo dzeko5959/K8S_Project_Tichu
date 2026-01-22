@@ -1,0 +1,11 @@
+# Python 관련 임시 파일
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 환경 변수 파일
+.env
+
+# 운영체제 임시 파일
+.DS_Store
+Thumbs.db

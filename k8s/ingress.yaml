@@ -1,0 +1,29 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tichu-ingress
+  annotations:
+    # 1. GCP 부하 분산기 사용을 명시 (Nginx 대신 GCP 표준 사용)
+    kubernetes.io/ingress.class: "gce"
+    # 2. 고정 IP가 있다면 아래 주석을 풀고 이름을 적습니다.
+    # kubernetes.io/ingress.global-static-ip-name: "tichu-static-ip"
+spec:
+  rules:
+  - http:
+      paths:
+      # /ws 경로를 가장 위에 두어 WebSocket 요청을 백엔드로 우선 전달
+      - path: /ws
+        pathType: Prefix
+        backend:
+          service:
+            name: backend-svc
+            port:
+              number: 80
+      # 나머지 모든 경로는 프론트엔드(Nginx)로 전달
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend-svc
+            port:
+              number: 80

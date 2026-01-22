@@ -1,0 +1,41 @@
+# 백엔드용 HPA
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend-deployment
+  # 최소/최대 복제본 Pod수 설정
+  minReplicas: 3    # 트래픽이 없어도 최소 3개 유지
+  maxReplicas: 10   # 부하가 심하면 최대 10개까지 자동 확장
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70  # CPU 사용률이 평균 70%를 넘으면 Pod를 더 생성
+---
+# 프론트엔드용 HPA
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: frontend-deployment
+  # 최소/최대 복제본 Pod수 설정
+  minReplicas: 2    # 트래픽이 없어도 최소 2개 유지
+  maxReplicas: 5    # 부하가 심하면 최대 5개까지 자동 확장
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80 # 프론트엔드는 자원을 덜 쓰므로 기준을 조금 높임 (CPU 사용률이 평균 80%를 넘으면 Pod를 더 생성)

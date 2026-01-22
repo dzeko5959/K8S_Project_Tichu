@@ -1,0 +1,59 @@
+# 1. Service: 외부 트래픽(Ingress)을 받아 프론트엔드 포드들로 전달하는 창구
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc # Ingress 설정에서 호출할 서비스 이름
+spec:
+  ports:
+  - port: 80        # 서비스 접속 포트
+    targetPort: 80  # Nginx 컨테이너가 듣고 있는 포트
+  selector:
+    app: frontend    # 아래 Deployment에서 정의한 'app: frontend' 라벨과 매칭
+---
+# 2. Deployment: Nginx 웹 서버와 index.html이 담긴 포드 관리
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-deployment
+spec:
+  replicas: 2       # 프론트엔드의 가용성을 위해 2개의 복제본 유지
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+      - name: frontend
+        # GCP Artifact Registry 주소 (빌드한 Nginx 이미지가 저장된 위치)
+        # [PROJECT_ID]와 [REPOSITORY]를 실제 GCP 정보로 수정하세요.
+        image: asia-northeast3-docker.pkg.dev/[PROJECT_ID]/[REPOSITORY]/tichu-frontend:latest
+        imagePullPolicy: Always # 배포 시 항상 최신 이미지를 다시 내려받음
+        ports:
+        - containerPort: 80      # Nginx의 기본 포트
+
+        # Resource 설정: 노드 자원을 효율적으로 사용하기 위한 선언
+        resources:
+          requests:
+            cpu: "50m"       # Pod당 최소 0.05 CPU 예약
+            memory: "64Mi"   # Pod당 최소 64MB 메모리 예약
+          limits:
+            cpu: "200m"      # Pod당 최대 0.2 CPU 사용 제한
+            memory: "128Mi"  # Pod당 최대 128MB 메모리 사용 제한
+
+        # 프론트엔드 헬스체크 설정
+        readinessProbe:
+          httpGet:
+            path: /          # index.html이 정상적으로 열리는지 확인
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 15
+          periodSeconds: 20

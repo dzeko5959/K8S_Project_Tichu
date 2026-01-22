@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-svc
+spec:
+  ports:
+  - port: 6379
+  selector:
+    app: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+spec:
+  serviceName: "redis-svc"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+        command:
+        - redis-server
+        - "--appendonly"
+        - "yes"
+        - "--notify-keyspace-events"
+        - "Ex"
+        # 1. 컨테이너 내부의 데이터 저장 경로 설정
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+  # 2. GCP 영구 디스크를 자동으로 생성하고 연결
+  volumeClaimTemplates:
+  - metadata:
+      name: redis-data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: "standard-rwo" # GCP GKE의 기본 영구 디스크 타입
+      resources:
+        requests:
+          storage: 1Gi
