@@ -5,7 +5,7 @@ metadata:
   annotations:
     # 1. GCP 부하 분산기 사용을 명시 (Nginx 대신 GCP 표준 사용)
     kubernetes.io/ingress.class: "gce"
-    # 2. 고정 IP가 있다면 아래 주석을 풀고 이름을 적습니다.
+    # 2. 고정 IP가 있다면 아래 주석을 풀고 이름을 적기.
     # kubernetes.io/ingress.global-static-ip-name: "tichu-static-ip"
 spec:
   rules:

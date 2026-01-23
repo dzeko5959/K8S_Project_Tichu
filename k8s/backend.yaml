@@ -28,8 +28,7 @@ spec:
       containers:
       - name: backend
         # GCP Artifact Registry 주소 (빌드된 이미지가 저장된 위치)
-        # [PROJECT_ID]와 [REPOSITORY]를 실제 GCP 정보로 수정
-        image: asia-northeast3-docker.pkg.dev/[PROJECT_ID]/[REPOSITORY]/tichu-backend:latest
+        image: us-central1-docker.pkg.dev/fresh-heuristic-478800-d3/tichu-repo/tichu-backend:latest
         imagePullPolicy: Always # 배포 시마다 레지스트리에서 항상 최신 이미지를 다시 받아옴
         ports:
         - containerPort: 80      # FastAPI 서버가 실행되는 내부 포트

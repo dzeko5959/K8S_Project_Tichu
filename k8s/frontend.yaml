@@ -28,8 +28,7 @@ spec:
       containers:
       - name: frontend
         # GCP Artifact Registry 주소 (빌드한 Nginx 이미지가 저장된 위치)
-        # [PROJECT_ID]와 [REPOSITORY]를 실제 GCP 정보로 수정하세요.
-        image: asia-northeast3-docker.pkg.dev/[PROJECT_ID]/[REPOSITORY]/tichu-frontend:latest
+        image: us-central1-docker.pkg.dev/fresh-heuristic-478800-d3/tichu-repo/tichu-frontend:latest
         imagePullPolicy: Always # 배포 시 항상 최신 이미지를 다시 내려받음
         ports:
         - containerPort: 80      # Nginx의 기본 포트
